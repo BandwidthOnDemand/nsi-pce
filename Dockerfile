@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM maven:3.10-eclipse-temurin-17@sha256:01dbb85e5c7236970e0a3b5dc47994af3f5774e2bb0a11156b905a8f4c68ff96 AS MAVEN_BUILD
+FROM --platform=$BUILDPLATFORM maven:3.10-eclipse-temurin-17@sha256:c45328db2eb1639628cd5f6cde6c0fab1a5cc7addc8d257c23d49dc385d6ee3d AS MAVEN_BUILD
 
 LABEL org.opencontainers.image.source=https://github.com/bandwidthondemand/nsi-pce
 
