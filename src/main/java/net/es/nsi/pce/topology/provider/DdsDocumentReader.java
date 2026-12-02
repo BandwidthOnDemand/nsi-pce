@@ -7,7 +7,9 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.WebTarget;
@@ -57,9 +59,13 @@ public class DdsDocumentReader implements DocumentReader {
      * @param type
      */
     public DdsDocumentReader(String target, String type) {
+        this(target, type, RestClient.getInstance());
+    }
+
+    DdsDocumentReader(String target, String type, RestClient restClient) {
         this.target = target;
         this.type = type;
-        this.restClient = RestClient.getInstance();
+        this.restClient = restClient;
     }
 
     public DdsDocumentReader() {
@@ -98,12 +104,13 @@ public class DdsDocumentReader implements DocumentReader {
     }
 
     private boolean read() throws NotFoundException, JAXBException, UnsupportedEncodingException {
-        boolean isChanged = false;
-
-        // Read and store local documents.
-        localDocuments = readLocal();
+        // The local documents can change, such as when the DDS is given an nsaId, without
+        // the document list changing.
+        DocumentListType currentLocalDocuments = readLocal();
+        boolean isChanged = !sameDocuments(localDocuments, currentLocalDocuments);
 
         DocumentListType documents = readSummary();
+        localDocuments = currentLocalDocuments;
 
         // If we did not get back any documents then clear previous results.
         if (documents == null || documents.getDocument() == null || documents.getDocument().isEmpty()) {
@@ -193,6 +200,15 @@ public class DdsDocumentReader implements DocumentReader {
         log.info("read: {} {} documents, changed={}", ddsDocuments.size(), type, isChanged);
 
         return isChanged;
+    }
+
+    // A local document that changes in content changes its version, and with it the summary.
+    private static boolean sameDocuments(DocumentListType a, DocumentListType b) {
+        return documentIds(a).equals(documentIds(b));
+    }
+
+    private static Set<String> documentIds(DocumentListType documents) {
+        return documents.getDocument().stream().map(DocumentType::getId).collect(Collectors.toSet());
     }
 
     private DocumentListType readSummary() throws NotFoundException, JAXBException, UnsupportedEncodingException {
@@ -320,6 +336,14 @@ public class DdsDocumentReader implements DocumentReader {
             throw ex;
         }
 
+        // A DDS without a configured local NSA, such as nsi-dds without nsaId,
+        // answers bad request: it has no local documents.
+        if (response.getStatus() == Status.BAD_REQUEST.getStatusCode()) {
+            log.debug("readLocal: DDS has no local documents (HTTP {}) at {}", response.getStatus(), webGet.getUri().toASCIIString());
+            response.close();
+            return new DocumentListType();
+        }
+
         if (response.getStatus() != Status.OK.getStatusCode()) {
             topologyLogger.errorAudit(PceErrors.AUDIT_DDS_COMMS, webGet.getUri().toASCIIString(), Integer.toString(response.getStatus()));
             response.close();
@@ -337,7 +361,7 @@ public class DdsDocumentReader implements DocumentReader {
 
         response.close();
         //client.close();
-        return documents;
+        return documents != null ? documents : new DocumentListType();
     }
 
     @Override

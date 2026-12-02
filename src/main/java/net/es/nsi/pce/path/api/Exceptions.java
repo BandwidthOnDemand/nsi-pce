@@ -114,6 +114,12 @@ public class Exceptions {
         return new WebApplicationException(ex);
     }
 
+   public static WebApplicationException unknownNsa(String nsaId) {
+        FindPathErrorType error = NsiError.getFindPathError(NsiError.UNKNOWN_NSA, nsaId);
+        Response ex = Response.status(Response.Status.NOT_FOUND).entity(new GenericEntity<JAXBElement<FindPathErrorType>>(factory.createFindPathError(error)) {}).build();
+        return new WebApplicationException(ex);
+    }
+
    public static WebApplicationException internalServerError(String description) {
         FindPathErrorType error = NsiError.getFindPathError(NsiError.INTERNAL_ERROR, description);
         Response ex = Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(new GenericEntity<JAXBElement<FindPathErrorType>>(factory.createFindPathError(error)) {}).build();
