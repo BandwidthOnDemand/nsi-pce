@@ -123,13 +123,6 @@ public class DdsTopologyProvider implements TopologyProvider {
         }
 
         // Check to see if we have NSA discovery documents.
-        if (localNsaDocuments.getDocument().isEmpty()) {
-            ddsAuditError();
-            log.error("loadNetworkTopology: No local NSA discovery documents found in DDS.");
-            return false;
-        }
-
-        // Check to see if we have NSA discovery documents.
         if (nsaDocuments == null) {
             ddsAuditError();
             log.error("loadNetworkTopology: No NSA discovery documents found in DDS.");

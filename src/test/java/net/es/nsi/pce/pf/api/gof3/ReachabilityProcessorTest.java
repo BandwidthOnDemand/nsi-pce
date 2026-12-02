@@ -41,8 +41,24 @@ public class ReachabilityProcessorTest {
     @Before
     public void setUp() throws Exception {
         nsiTopology = new NsiTopology();
+        nsiTopology.setLocalNsaId("urn:org:network:our:1990:nsa");
         nsiTopology.setLocalNetworks(Arrays.asList(OUR_NETWORK_ID));
         when(topologyProvider.getTopology()).thenReturn(nsiTopology);
+    }
+
+    @Test
+    public void without_a_local_nsa_nothing_is_advertised() {
+        // Our own network is listed by an NSA, but we cannot tell it is ours.
+        NsaType ourNsa = new NsaType();
+        ourNsa.setId("our nsa id");
+        ResourceRefType ourNetwork = new ResourceRefType();
+        ourNetwork.setId(OUR_NETWORK_ID);
+        ourNsa.getNetwork().add(ourNetwork);
+        nsiTopology.addNsa(ourNsa);
+        nsiTopology.setLocalNsaId(null);
+        nsiTopology.setLocalNetworks(Collections.emptyList());
+
+        assertTrue(subject.getCurrentReachabilityInfo().isEmpty());
     }
 
     @Test

@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 import net.es.nsi.pce.jaxb.topology.NetworkType;
 import net.es.nsi.pce.jaxb.topology.NsaInterfaceType;
 import net.es.nsi.pce.jaxb.topology.NsaType;
@@ -35,18 +36,53 @@ import net.es.nsi.pce.schema.NsiConstants;
 public class NsiTopology {
     // The NSI Topology model.
     private String localNsaId;
-    private final List<String> localNetworks = new CopyOnWriteArrayList<>();
-    private final ConcurrentSkipListMap<String, StpType> stps = new ConcurrentSkipListMap<>();
-    private final ConcurrentHashMap<String, SdpType> sdps = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, ServiceAdaptationType> serviceAdaptations = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, ServiceDomainType> serviceDomains = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, ServiceType> services = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, NetworkType> networks = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, NsaType> nsas = new ConcurrentHashMap<>();
-    private final ConcurrentSkipListMap<String, StpTypeBundle> stpTypeBundle = new ConcurrentSkipListMap<>();
+    private final List<String> localNetworks;
+    private final ConcurrentSkipListMap<String, StpType> stps;
+    private final ConcurrentHashMap<String, SdpType> sdps;
+    private final ConcurrentHashMap<String, ServiceAdaptationType> serviceAdaptations;
+    private final ConcurrentHashMap<String, ServiceDomainType> serviceDomains;
+    private final ConcurrentHashMap<String, ServiceType> services;
+    private final ConcurrentHashMap<String, NetworkType> networks;
+    private final ConcurrentHashMap<String, NsaType> nsas;
+    private final ConcurrentSkipListMap<String, StpTypeBundle> stpTypeBundle;
 
     // The time of the most recent discovered item.
     private long lastDiscovered = 0L;
+
+    public NsiTopology() {
+        localNetworks = new CopyOnWriteArrayList<>();
+        stps = new ConcurrentSkipListMap<>();
+        sdps = new ConcurrentHashMap<>();
+        serviceAdaptations = new ConcurrentHashMap<>();
+        serviceDomains = new ConcurrentHashMap<>();
+        services = new ConcurrentHashMap<>();
+        networks = new ConcurrentHashMap<>();
+        nsas = new ConcurrentHashMap<>();
+        stpTypeBundle = new ConcurrentSkipListMap<>();
+    }
+
+    private NsiTopology(NsiTopology base, NsaType nsa) {
+        localNsaId = nsa.getId();
+        localNetworks = nsa.getNetwork().stream().map(ResourceRefType::getId)
+                .collect(Collectors.toCollection(CopyOnWriteArrayList::new));
+        stps = base.stps;
+        sdps = base.sdps;
+        serviceAdaptations = base.serviceAdaptations;
+        serviceDomains = base.serviceDomains;
+        services = base.services;
+        networks = base.networks;
+        nsas = base.nsas;
+        stpTypeBundle = base.stpTypeBundle;
+        lastDiscovered = base.lastDiscovered;
+    }
+
+    /**
+     * A view of this topology with nsa as the local NSA and its networks as the local networks. It
+     * shares the topology data, so it must not be modified.
+     */
+    public NsiTopology withLocalNsa(NsaType nsa) {
+        return new NsiTopology(this, nsa);
+    }
 
     /*************************************************************************
      * The base type adders.
