@@ -187,6 +187,8 @@ the console, from the `logback.xml` in the jar. INFO traces topology audits (DDS
 changes, topology size) and FindPath requests by `correlationId` (STPs, ERO, route, segments,
 reply). HTTP requests and payloads to the DDS and `replyTo` are logged at DEBUG. `config/logback.xml` also writes the error, info and debug files under
 `var/log`. The TopologyViewer reads `logback-viewer.xml` from that directory if present.
+An exception that ends the main thread is logged at ERROR, and an unexpected one in a REST resource
+(anything but a `WebApplicationException`) at WARN, both with the stack trace.
 
 The Helm chart mounts every file in its ConfigMap, so a `logback.xml` in `config.inlineData`
 replaces the default. With `scan="true"` a changed level takes effect without a restart.

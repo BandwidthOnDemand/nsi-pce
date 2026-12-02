@@ -94,7 +94,7 @@ public class TopologyParser {
             jaxbMarshaller.marshal(jaxbElement, writer);
         } catch (Exception e) {
             // Something went wrong so get out of here.
-            log.error("jaxbToString: Error marshalling object " + jaxbElement.getClass() + ": " + e.getMessage());
+            log.error("jaxbToString: Error marshalling object " + jaxbElement.getClass(), e);
             return null;
         }
 

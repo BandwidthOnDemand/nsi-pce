@@ -113,8 +113,7 @@ public class PathApiParser {
             jaxbMarshaller.marshal(jaxbElement, writer);
         } catch (Exception e) {
             // Something went wrong so get out of here.
-            log.error("NsiParser.jaxbToString: Error marshalling object " +
-                jaxbElement.getClass() + ": " + e.getMessage());
+            log.error("NsiParser.jaxbToString: Error marshalling object " + jaxbElement.getClass(), e);
 
             return null;
         }
