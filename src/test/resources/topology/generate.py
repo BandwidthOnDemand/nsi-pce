@@ -190,7 +190,19 @@ def narrowed(domains: list[Domain], vlans: str) -> list[Domain]:
 # in the topology API, so the full ranges make its golden files 25 MB.
 API = narrowed(VLAN_LOOP, "1000,1020,1050")
 
+# A chain of label-swapping domains with every port open to 2-4095, for WideVlanRangeTest. A request
+# with a range at both ends has about 4000 STPs on each, and 16 million pairs of them.
+WIDE_VLANS = "2-4095"
+ab_wide, ba_wide = link(("domain-a", "a-to-b"), ("domain-b", "b-to-a"), WIDE_VLANS)
+bc_wide, cb_wide = link(("domain-b", "b-to-c"), ("domain-c", "c-to-b"), WIDE_VLANS)
+WIDE = [
+    Domain("domain-a", label_swapping=True, ports=[Port("a-edge", WIDE_VLANS), Port("a-edge2", WIDE_VLANS), ab_wide]),
+    Domain("domain-b", label_swapping=True, ports=[ba_wide, bc_wide]),
+    Domain("domain-c", label_swapping=True, ports=[Port("c-edge", WIDE_VLANS), cb_wide]),
+]
+
 if __name__ == "__main__":
     (HERE / "vlan-loop.xml").write_text(collection(VLAN_LOOP))
     (HERE / "two-links.xml").write_text(collection(TWO_LINKS))
     (HERE / "api.xml").write_text(collection(API))
+    (HERE / "wide.xml").write_text(collection(WIDE))

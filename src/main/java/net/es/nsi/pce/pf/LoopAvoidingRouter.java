@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.es.nsi.pce.jaxb.path.DirectionalityType;
 import net.es.nsi.pce.jaxb.topology.StpType;
 import net.es.nsi.pce.path.api.Exceptions;
@@ -88,30 +90,27 @@ final class LoopAvoidingRouter {
             return new ArrayList<>();
         }
         LegGraph graph = new LegGraph(allSources, route.getBundleZ(), weights, topology);
+        List<StpClass> ends = StpClass.group(graph, route.getBundleZ());
 
         Map<String, Partial> bestPerEnd = new HashMap<>();
-        sources.forEach((partial, source) -> extendOne(graph, partial, source, route.getBundleZ(), lastLeg)
+        sources.forEach((partial, source) -> extendOne(graph, partial, StpClass.group(graph, source), ends, lastLeg)
                 .forEach(next -> bestPerEnd.merge(next.end.get().getId(), next, Partial::better)));
         return new ArrayList<>(bestPerEnd.values());
     }
 
     /**
-     * The best extension of one partial path to each end. Start and end pairs are tried shortest
-     * unconstrained path first. Once a pair is routed without re-entry, a pair whose unconstrained
-     * path is already longer cannot rank better and is skipped: for that end on earlier legs, where a
-     * longer route to another end may still suit the next leg, and for every end on the last leg.
-     * With a VLAN range on both sides of a non-swapping domain, this skips the costly conflict search
-     * for every mismatched VLAN pair.
+     * The best extension of one partial path to each end. STPs of one service domain are reached by
+     * the same legs, so domains are paired rather than STPs, shortest unconstrained path first. Once a
+     * pair is routed without re-entry, a pair whose unconstrained path is already longer cannot rank
+     * better and is skipped: for that end on earlier legs, where a longer route to another end may
+     * still suit the next leg, and for every end on the last leg.
      */
-    private List<Partial> extendOne(LegGraph graph, Partial partial, StpTypeBundle source, StpTypeBundle ends,
+    private List<Partial> extendOne(LegGraph graph, Partial partial, List<StpClass> sources, List<StpClass> ends,
             boolean lastLeg) {
-        List<Pair> pairs = new ArrayList<>();
-        for (StpType a : source.values()) {
-            for (StpType z : ends.values()) {
-                int length = graph.shortestLength(a, z);
-                if (length >= 0) {
-                    pairs.add(new Pair(a, z, length));
-                }
+        List<DomainPair> pairs = new ArrayList<>();
+        for (StpClass source : sources) {
+            for (StpClass end : ends) {
+                DomainPair.of(graph, source, end).ifPresent(pairs::add);
             }
         }
         pairs.sort(Comparator.comparingInt(pair -> pair.length));
@@ -119,39 +118,125 @@ final class LoopAvoidingRouter {
         Map<String, Partial> bestPerEnd = new HashMap<>();
         Map<String, Integer> cleanPerEnd = new HashMap<>();
         int cleanAnyEnd = Integer.MAX_VALUE;
-        for (Pair pair : pairs) {
-            int bound = lastLeg ? cleanAnyEnd : cleanPerEnd.getOrDefault(pair.z.getId(), Integer.MAX_VALUE);
-            if (pair.length > bound) {
+        for (DomainPair pair : pairs) {
+            List<StpType> open = lastLeg ? pair.end.stps : pair.end.stps.stream()
+                    .filter(z -> pair.length <= cleanPerEnd.getOrDefault(z.getId(), Integer.MAX_VALUE))
+                    .collect(Collectors.toList());
+            if (open.isEmpty() || lastLeg && pair.length > cleanAnyEnd) {
                 continue;
             }
-            Optional<List<GraphEdge>> leg = graph.leg(pair.a, pair.z);
-            if (leg.isPresent()) {
-                Partial next = partial.extend(graph, leg.get());
-                bestPerEnd.merge(pair.z.getId(), next, Partial::better);
-                if (next.reentries == partial.reentries) {
-                    cleanPerEnd.merge(pair.z.getId(), leg.get().size(), Math::min);
-                    cleanAnyEnd = Math.min(cleanAnyEnd, leg.get().size());
+            Optional<List<GraphEdge>> template = graph.leg(pair.a, pair.z);
+            if (!template.isPresent()) {
+                continue;
+            }
+            int legSize = template.get().size();
+            for (StpType z : lastLeg ? bestEnds(graph, pair, template.get()) : open) {
+                Optional<Partial> next = bestExtension(graph, partial, pair.source, z);
+                if (next.isPresent()) {
+                    bestPerEnd.merge(z.getId(), next.get(), Partial::better);
+                    if (next.get().reentries == partial.reentries) {
+                        cleanPerEnd.merge(z.getId(), legSize, Math::min);
+                        cleanAnyEnd = Math.min(cleanAnyEnd, legSize);
+                    }
                 }
             }
         }
         return new ArrayList<>(bestPerEnd.values());
     }
 
-    private static final class Pair {
+    /**
+     * The ends worth extending on the last leg: only one ranks best, and the legs to the ends of a
+     * pair differ in whether the end's label matches the STP before it.
+     */
+    private static List<StpType> bestEnds(LegGraph graph, DomainPair pair, List<GraphEdge> template) {
+        List<StpType> stps = graph.stps(template);
+        Optional<StpType> matching = stps.size() > 2
+                ? pair.end.withLabelOf(stps.get(stps.size() - 2))
+                // Within one domain the end must match the start.
+                : pair.source.stps.stream().flatMap(a -> pair.end.withLabelOf(a).stream()).findFirst();
+        return Stream.concat(Stream.of(pair.z), matching.stream()).collect(Collectors.toList());
+    }
+
+    /**
+     * The better of two source STPs for the extension to end z: the one whose label matches the STP the
+     * leg goes to next, and any other. After the first leg a source is a single STP, the peer of the
+     * last end, so no other term of the ranking varies.
+     */
+    private static Optional<Partial> bestExtension(LegGraph graph, Partial partial, StpClass sources, StpType z) {
+        StpType any = sources.other(z);
+        if (any == null) {
+            return Optional.empty();
+        }
+        return graph.leg(any, z).flatMap(template ->
+                Stream.concat(Stream.of(any), sources.withLabelOf(graph.stps(template).get(1)).stream())
+                        .flatMap(a -> graph.leg(a, z).stream())
+                        .map(leg -> partial.extend(graph, leg))
+                        .min(Partial.RANKING));
+    }
+
+    /** The STPs of one service domain. */
+    private static final class StpClass {
+        final List<StpType> stps = new ArrayList<>();
+        private Map<List<String>, StpType> byLabel;
+
+        static List<StpClass> group(LegGraph graph, StpTypeBundle bundle) {
+            Map<String, StpClass> classes = new LinkedHashMap<>();
+            for (StpType stp : bundle.values()) {
+                classes.computeIfAbsent(graph.domainId(stp), domain -> new StpClass()).stps.add(stp);
+            }
+            return new ArrayList<>(classes.values());
+        }
+
+        /** An STP other than the given one, or null. */
+        StpType other(StpType stp) {
+            return stps.stream().filter(candidate -> !candidate.getId().equals(stp.getId())).findFirst().orElse(null);
+        }
+
+        /** An STP with the label of the given one. */
+        Optional<StpType> withLabelOf(StpType stp) {
+            if (byLabel == null) {
+                byLabel = new HashMap<>();
+                stps.forEach(member -> byLabel.putIfAbsent(NsiStpFactory.labelKey(member.getLabel()), member));
+            }
+            return Optional.ofNullable(byLabel.get(NsiStpFactory.labelKey(stp.getLabel())));
+        }
+    }
+
+    /** A source and an end service domain, each represented by one of its STPs, and the length between them. */
+    private static final class DomainPair {
+        final StpClass source;
+        final StpClass end;
         final StpType a;
         final StpType z;
         final int length;
 
-        Pair(StpType a, StpType z, int length) {
+        private DomainPair(StpClass source, StpClass end, StpType a, StpType z, int length) {
+            this.source = source;
+            this.end = end;
             this.a = a;
             this.z = z;
             this.length = length;
+        }
+
+        static Optional<DomainPair> of(LegGraph graph, StpClass source, StpClass end) {
+            StpType a = source.stps.get(0);
+            StpType z = end.other(a);
+            if (z == null) {
+                z = end.stps.get(0);
+                a = source.other(z);
+                if (a == null) {
+                    return Optional.empty();
+                }
+            }
+            int length = graph.shortestLength(a, z);
+            return length < 0 ? Optional.empty() : Optional.of(new DomainPair(source, end, a, z, length));
         }
     }
 
     /** A path through the legs routed so far, with the counts the ranking compares. */
     private static final class Partial {
         static final Partial EMPTY = new Partial(new ArrayList<>(), Optional.empty(), 0, 0);
+        // VLAN changes are a sum over neighbouring STPs, which the choice of end STPs in extendOne relies on.
         static final Comparator<Partial> RANKING = Comparator.<Partial>comparingInt(p -> p.reentries)
                 .thenComparingInt(p -> p.edges.size())
                 .thenComparingInt(p -> p.vlanChanges);

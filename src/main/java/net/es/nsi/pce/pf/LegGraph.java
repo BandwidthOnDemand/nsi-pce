@@ -27,6 +27,10 @@ import org.apache.commons.collections15.Transformer;
 /**
  * The routing graph of one leg, from GraphUtils.buildRoutingGraph, with the constrained searches
  * LoopAvoidingRouter needs on top of plain shortest paths.
+ *
+ * An STP hangs off its service domain by one edge, so a path between two STPs is that edge, a path
+ * between their service domains and the far STP's edge. The middle is the same for every STP of a
+ * domain, so legs are found once per pair of domains and the end edges swapped in.
  */
 final class LegGraph {
     // Nested conflicts shortestWithout resolves exactly; each level doubles the Dijkstra runs.
@@ -41,6 +45,8 @@ final class LegGraph {
     private final DijkstraShortestPath<GraphVertex, GraphEdge> unblocked;
     // JUNG caches each search per source vertex, so a search per blocked set is reused across pairs.
     private final Map<Set<GraphEdge>, DijkstraShortestPath<GraphVertex, GraphEdge>> blockedSearches = new HashMap<>();
+    // Per pair of service domains: the leg as found for the first pair of STPs asked about.
+    private final Map<List<String>, Optional<List<GraphEdge>>> legs = new HashMap<>();
 
     LegGraph(StpTypeBundle source, StpTypeBundle destination, Transformer<GraphEdge, Number> weights,
             NsiTopology topology) {
@@ -50,9 +56,14 @@ final class LegGraph {
         this.unblocked = new DijkstraShortestPath<>(graph, weights, true);
     }
 
+    /** The id of the service domain an STP is in. */
+    String domainId(StpType stp) {
+        return PfUtils.getServiceDomainOrFail(topology, stp).getId();
+    }
+
     /** Edges on the shortest unconstrained path from a to z, or -1 if there is none. */
     int shortestLength(StpType a, StpType z) {
-        if (!vertices.containsKey(a.getId()) || !vertices.containsKey(z.getId())) {
+        if (a.getId().equals(z.getId()) || !vertices.containsKey(a.getId()) || !vertices.containsKey(z.getId())) {
             return -1;
         }
         List<GraphEdge> path = shortest(a, z, Collections.<GraphEdge>emptySet());
@@ -64,10 +75,27 @@ final class LegGraph {
      * go out and back through one port, else empty.
      */
     Optional<List<GraphEdge>> leg(StpType a, StpType z) {
-        Optional<List<GraphEdge>> path = shortestWithout(a, z, this::reentry, Collections.<GraphEdge>emptySet(),
-                MAX_BRANCHINGS);
-        return path.isPresent() ? path
-                : shortestWithout(a, z, this::portReuse, Collections.<GraphEdge>emptySet(), MAX_BRANCHINGS);
+        if (a.getId().equals(z.getId())) {
+            return Optional.empty();
+        }
+        return legs.computeIfAbsent(Arrays.asList(domainId(a), domainId(z)), domains -> {
+            Optional<List<GraphEdge>> path = shortestWithout(a, z, this::reentry,
+                    Collections.<GraphEdge>emptySet(), MAX_BRANCHINGS);
+            return path.isPresent() ? path
+                    : shortestWithout(a, z, this::portReuse, Collections.<GraphEdge>emptySet(), MAX_BRANCHINGS);
+        }).map(leg -> withEnds(leg, a, z));
+    }
+
+    /** The leg with its first and last edges those of a and z, which share their domains with its own ends. */
+    private List<GraphEdge> withEnds(List<GraphEdge> leg, StpType a, StpType z) {
+        List<GraphEdge> ends = new ArrayList<>(leg);
+        ends.set(0, stpEdge(a));
+        ends.set(ends.size() - 1, stpEdge(z));
+        return ends;
+    }
+
+    private GraphEdge stpEdge(StpType stp) {
+        return graph.getIncidentEdges(vertices.get(stp.getId())).iterator().next();
     }
 
     /** The STPs a path passes through, in order: its two ends with both sides of every SDP between. */
@@ -123,10 +151,21 @@ final class LegGraph {
     }
 
     private List<GraphEdge> shortest(StpType a, StpType z, Set<GraphEdge> blocked) {
-        DijkstraShortestPath<GraphVertex, GraphEdge> dijkstra = blocked.isEmpty() ? unblocked
-                : blockedSearches.computeIfAbsent(blocked,
-                        edges -> new DijkstraShortestPath<>(graph, new Blocking(edges, weights), true));
-        List<GraphEdge> path = dijkstra.getPath(vertices.get(a.getId()), vertices.get(z.getId()));
+        GraphVertex from = vertices.get(domainId(a));
+        GraphVertex to = vertices.get(domainId(z));
+        List<GraphEdge> path = new ArrayList<>();
+        path.add(stpEdge(a));
+        if (!from.equals(to)) {
+            DijkstraShortestPath<GraphVertex, GraphEdge> dijkstra = blocked.isEmpty() ? unblocked
+                    : blockedSearches.computeIfAbsent(blocked,
+                            edges -> new DijkstraShortestPath<>(graph, new Blocking(edges, weights), true));
+            List<GraphEdge> middle = dijkstra.getPath(from, to);
+            if (middle.isEmpty()) {
+                return Collections.emptyList();
+            }
+            path.addAll(middle);
+        }
+        path.add(stpEdge(z));
         return path.stream().anyMatch(blocked::contains) ? Collections.<GraphEdge>emptyList() : path;
     }
 
@@ -165,7 +204,7 @@ final class LegGraph {
     }
 
     private Set<GraphEdge> incident(StpType stp) {
-        return new HashSet<>(graph.getIncidentEdges(vertices.get(stp.getServiceDomain().getId())));
+        return new HashSet<>(graph.getIncidentEdges(vertices.get(domainId(stp))));
     }
 
     private static Set<GraphEdge> union(Set<GraphEdge> a, Set<GraphEdge> b) {
