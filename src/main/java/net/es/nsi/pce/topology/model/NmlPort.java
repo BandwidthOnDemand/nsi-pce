@@ -140,7 +140,7 @@ public class NmlPort {
             XMLGregorianCalendar newXMLGregorianCalendar = DatatypeFactory.newInstance().newXMLGregorianCalendar(cal);
             this.discovered = newXMLGregorianCalendar;
         } catch (DatatypeConfigurationException ex) {
-            log.error("setDiscovered: Failed to convert discovered time.");
+            log.error("setDiscovered: Failed to convert discovered time.", ex);
         }
     }
 

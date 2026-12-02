@@ -139,7 +139,7 @@ public class JsonProxy {
             try {
                 return DatatypeFactory.newInstance().newXMLGregorianCalendar(json.getAsJsonPrimitive().getAsString());
             } catch (DatatypeConfigurationException ex) {
-                log.error("XMLGregorianCalendarDeserializer: Could not convert supplied date " +  json.getAsJsonPrimitive().getAsString());
+                log.error("XMLGregorianCalendarDeserializer: Could not convert supplied date " +  json.getAsJsonPrimitive().getAsString(), ex);
                 return(null);
             }
         }
