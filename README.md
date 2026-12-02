@@ -91,6 +91,8 @@ The prototype NSI-DDS implementation used by the topology service is currently e
 
 * *defaultServiceType* - The service type used as a default for networks not announcing a service type in NML topology.  If not present, this value will be used to create a default *ServiceDefinition* entry and *ServiceDomain* entries in the NSI topology for the discovered network.
 
+The NSA that a path is computed for is the `nsaId` of the `findPathRequest`. It must be an NSA with a document in the DDS, otherwise the request fails with `UNKNOWN_NSA`. A request without `nsaId` is computed for the local NSA that the DDS reports on its `/local` query, and fails with `NO_LOCAL_NSA_IDENTIFER` if there is none. A DDS without local documents is accepted, including an nsi-dds without `nsaId`, which answers `/local` with HTTP 400. The `/reachability` API has no request, so it uses the local NSA and returns an empty list if there is none.
+
 ### Path computation (beans.xml)
 
 `config/beans.xml` wires the path computation modules. The `dijkstraPCE` bean has one setting:
