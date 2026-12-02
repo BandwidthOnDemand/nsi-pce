@@ -1,8 +1,10 @@
 package net.es.nsi.pce.topology.model;
 
+import java.util.Arrays;
 import java.util.GregorianCalendar;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.xml.datatype.DatatypeConfigurationException;
@@ -293,6 +295,17 @@ public class NsiStpFactory {
         }
 
         return true;
+    }
+
+    /**
+     * A key for use in a map: two labels have equal keys exactly when {@link #labelEquals} is true.
+     *
+     * @param label the label, or null
+     * @return the key, null for a null label
+     */
+    public static List<String> labelKey(TypeValueType label) {
+        return label == null ? null : Arrays.asList(label.getType().toLowerCase(Locale.ROOT),
+                label.getValue() == null ? null : label.getValue().toLowerCase(Locale.ROOT));
     }
 
     /**
