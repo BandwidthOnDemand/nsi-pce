@@ -28,6 +28,9 @@ public class TopologyAudit implements Job {
     public static final String QUICK_JOBNAME = "QuickTopologyAudit";
     public static final String JOBGROUP = "TopologyManagement";
 
+    // The time between an audit that failed and the next one.
+    public static final long QUICK_AUDIT_MILLIS = 2 * 60 * 1000;
+
     /**
      * This method is invoked by the scheduler when it is time for a topology
      * audit.
@@ -102,6 +105,6 @@ public class TopologyAudit implements Job {
         // Unschedule the current schedule and add a quick timer.
         PCEScheduler pceScheduler = (PCEScheduler) ConfigurationManager.INSTANCE.getApplicationContext().getBean("pceScheduler");
         pceScheduler.remove(key);
-        pceScheduler.add(TopologyAudit.QUICK_JOBNAME, TopologyAudit.JOBGROUP, TopologyAudit.class, 2*60*1000);
+        pceScheduler.add(TopologyAudit.QUICK_JOBNAME, TopologyAudit.JOBGROUP, TopologyAudit.class, QUICK_AUDIT_MILLIS);
     }
 }

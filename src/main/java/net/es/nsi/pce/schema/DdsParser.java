@@ -1,12 +1,17 @@
 package net.es.nsi.pce.schema;
 
 import java.io.IOException;
+import java.io.InputStream;
 import jakarta.xml.bind.JAXBElement;
 import jakarta.xml.bind.JAXBException;
 import net.es.nsi.pce.jaxb.dds.CollectionType;
 import net.es.nsi.pce.jaxb.dds.DocumentListType;
 import net.es.nsi.pce.jaxb.dds.DocumentType;
+import net.es.nsi.pce.jaxb.dds.NotificationListType;
 import net.es.nsi.pce.jaxb.dds.ObjectFactory;
+import net.es.nsi.pce.jaxb.dds.SubscriptionListType;
+import net.es.nsi.pce.jaxb.dds.SubscriptionRequestType;
+import net.es.nsi.pce.jaxb.dds.SubscriptionType;
 
 /**
  * A singleton to load the very expensive NMWG JAXBContext once.
@@ -58,5 +63,22 @@ public class DdsParser extends JaxbParser {
 
     public String xmlFormatter(DocumentListType documents) throws JAXBException {
         return this.jaxb2XmlFormatter(factory.createDocuments(documents));
+    }
+
+    public String subscriptionRequest2Xml(SubscriptionRequestType request) throws JAXBException {
+        return this.jaxb2Xml(factory.createSubscriptionRequest(request));
+    }
+
+    public SubscriptionType xml2Subscription(String xml) throws JAXBException {
+        return this.xml2Jaxb(SubscriptionType.class, xml);
+    }
+
+    public SubscriptionListType xml2Subscriptions(String xml) throws JAXBException {
+        return this.xml2Jaxb(SubscriptionListType.class, xml);
+    }
+
+    // A notification is sent by whoever can reach the PCE.
+    public NotificationListType xml2Notifications(InputStream xml) throws JAXBException {
+        return this.xml2JaxbUntrusted(NotificationListType.class, xml);
     }
 }

@@ -3,6 +3,8 @@ package net.es.nsi.pce.topology.dao;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import jakarta.xml.bind.JAXBException;
 import net.es.nsi.pce.jaxb.config.TopologyConfigurationType;
 import net.es.nsi.pce.management.logs.PceErrors;
@@ -34,6 +36,18 @@ public class TopologyConfiguration {
 
     // Default serviceType provided by topology.
     private String defaultServiceType = "http://services.ogf.org/nsi/2013/12/descriptions/EVTS.A-GOLE";
+
+    // Where the DDS can send notifications to this PCE; without it the PCE does not subscribe.
+    private String notificationURL = null;
+
+    // The identity of this PCE as subscriber of the DDS, unique per PCE.
+    private String requesterId = null;
+
+    // Time between checks that the subscription at the DDS still exists, in seconds.
+    private long subscriptionAuditInterval = 300;
+
+    // Time a notification waits for more notifications before the topology is read, in seconds.
+    private long notificationDelay = 2;
 
     /**
      * @return the filename
@@ -120,7 +134,63 @@ public class TopologyConfiguration {
             pceLogger.errorAudit(PceErrors.CONFIGURATION_MISSING_SERVICETYPE, "defaultServiceType", getDefaultServiceType());
         }
 
+        loadNotifications(config);
+
         lastModified = lastMod;
+    }
+
+    // Notifications are optional. A configuration that cannot work leaves them off and says so.
+    private void loadNotifications(TopologyConfigurationType config) {
+        setNotificationURL(null);
+        setRequesterId(blankToNull(config.getRequesterId()));
+
+        String url = blankToNull(config.getNotificationURL());
+        if (url != null) {
+            if (!isHttpUrl(url)) {
+                pceLogger.errorAudit(PceErrors.CONFIGURATION_INVALID_NOTIFICATION_URL, "notificationURL", url);
+            }
+            else if (getRequesterId() == null) {
+                pceLogger.errorAudit(PceErrors.CONFIGURATION_MISSING_REQUESTER_ID, "requesterId");
+            }
+            else {
+                setNotificationURL(url);
+            }
+        }
+
+        Long auditInterval = config.getSubscriptionAuditInterval();
+        if (auditInterval != null) {
+            if (auditInterval > 0) {
+                setSubscriptionAuditInterval(auditInterval);
+            }
+            else {
+                pceLogger.errorAudit(PceErrors.CONFIGURATION_INVALID_SUBSCRIPTION_AUDIT_INTERVAL, "subscriptionAuditInterval", Long.toString(auditInterval));
+            }
+        }
+
+        Long delay = config.getNotificationDelay();
+        if (delay != null) {
+            if (delay >= 0) {
+                setNotificationDelay(delay);
+            }
+            else {
+                pceLogger.errorAudit(PceErrors.CONFIGURATION_INVALID_NOTIFICATION_DELAY, "notificationDelay", Long.toString(delay));
+            }
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static boolean isHttpUrl(String value) {
+        try {
+            URI uri = new URI(value);
+            String scheme = uri.getScheme();
+            return uri.getHost() != null && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme));
+        }
+        catch (URISyntaxException ex) {
+            return false;
+        }
     }
 
     /**
@@ -177,6 +247,50 @@ public class TopologyConfiguration {
      */
     public void setDefaultServiceType(String defaultServiceType) {
         this.defaultServiceType = defaultServiceType;
+    }
+
+    /**
+     * @return where the DDS sends notifications to, or null when the PCE does not subscribe
+     */
+    public String getNotificationURL() {
+        return notificationURL;
+    }
+
+    public void setNotificationURL(String notificationURL) {
+        this.notificationURL = notificationURL;
+    }
+
+    /**
+     * @return the identity of this PCE as subscriber of the DDS
+     */
+    public String getRequesterId() {
+        return requesterId;
+    }
+
+    public void setRequesterId(String requesterId) {
+        this.requesterId = requesterId;
+    }
+
+    /**
+     * @return the time between checks of the subscription, in seconds
+     */
+    public long getSubscriptionAuditInterval() {
+        return subscriptionAuditInterval;
+    }
+
+    public void setSubscriptionAuditInterval(long subscriptionAuditInterval) {
+        this.subscriptionAuditInterval = subscriptionAuditInterval;
+    }
+
+    /**
+     * @return the time a notification waits for more notifications, in seconds
+     */
+    public long getNotificationDelay() {
+        return notificationDelay;
+    }
+
+    public void setNotificationDelay(long notificationDelay) {
+        this.notificationDelay = notificationDelay;
     }
 
     /**

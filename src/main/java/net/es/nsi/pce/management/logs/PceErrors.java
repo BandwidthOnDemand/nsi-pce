@@ -18,6 +18,10 @@ public enum PceErrors {
     CONFIGURATION_INVALID_AUDIT_INTERVAL(1005, "CONFIGURATION_INVALID_AUDIT_INTERVAL", "Value missing or invalid (%s) so using default."),
     CONFIGURATION_MISSING_SERVICETYPE(1006, "CONFIGURATION_MISSING_SERVICETYPE", "Value missing so using default (%s)."),
     CONFIGURATION_MISSING_DDS_URL(1004, "CONFIGURATION_MISSING_DDS_URL", "DDS URL endpoint was not provided."),
+    CONFIGURATION_MISSING_REQUESTER_ID(1007, "CONFIGURATION_MISSING_REQUESTER_ID", "A notificationURL needs a requesterId, so notifications are not enabled."),
+    CONFIGURATION_INVALID_NOTIFICATION_URL(1008, "CONFIGURATION_INVALID_NOTIFICATION_URL", "Notification URL is not an absolute http or https URL (%s), so notifications are not enabled."),
+    CONFIGURATION_INVALID_SUBSCRIPTION_AUDIT_INTERVAL(1009, "CONFIGURATION_INVALID_SUBSCRIPTION_AUDIT_INTERVAL", "Value invalid (%s) so using default."),
+    CONFIGURATION_INVALID_NOTIFICATION_DELAY(1010, "CONFIGURATION_INVALID_NOTIFICATION_DELAY", "Value invalid (%s) so using default."),
 
     // Topology audit errors - specifically around the discovery of topology from NSA.
     AUDIT(2000, "AUDIT", "The topology audit failed."),

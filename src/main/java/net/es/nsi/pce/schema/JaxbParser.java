@@ -22,6 +22,8 @@ import jakarta.xml.bind.Unmarshaller;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamException;
 import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -227,6 +229,34 @@ public class JaxbParser {
         }
 
         return null;
+    }
+
+    /**
+     * Convert the XML document contained in the InputStream to a JAXB object, for a document from a sender
+     * that is not trusted. A DOCTYPE is not processed, so the document cannot make the parser read a file
+     * or call a URL, and an entity is not expanded.
+     *
+     * @param <T> Target type of the JAXB object.
+     * @param xmlClass The target class of the JAXB object.
+     * @param is InputStream containing the XML document.
+     * @return JAXB object representing the XML document.
+     * @throws JAXBException Could not parse the specified XML document.
+     */
+    public <T extends Object> T xml2JaxbUntrusted(Class<T> xmlClass, InputStream is) throws JAXBException {
+        try {
+            return unmarshaller().unmarshal(UNTRUSTED_XML.createXMLStreamReader(is), xmlClass).getValue();
+        }
+        catch (XMLStreamException ex) {
+            throw new JAXBException("Unable to read the XML document", ex);
+        }
+    }
+
+    // Configured once and then only used to create readers.
+    private static final XMLInputFactory UNTRUSTED_XML = XMLInputFactory.newFactory();
+
+    static {
+        UNTRUSTED_XML.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        UNTRUSTED_XML.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
     }
 
     public String jaxb2XmlFormatter(JAXBElement<?> jaxbElement) throws JAXBException {

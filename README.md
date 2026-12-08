@@ -82,6 +82,8 @@ The prototype NSI-DDS implementation used by the topology service is currently e
     <location>http://localhost:8400/discovery</location>
 	<auditInterval>300</auditInterval>
     <defaultServiceType>http://services.ogf.org/nsi/2013/12/descriptions/EVTS.A-GOLE</defaultServiceType>
+    <notificationURL>http://nsi-pce.example.net:8400/dds/notifications</notificationURL>
+    <requesterId>urn:ogf:network:example.net:2025:nsa:pce</requesterId>
 </top:topology>
 ```
 
@@ -90,6 +92,20 @@ The prototype NSI-DDS implementation used by the topology service is currently e
 * *auditInterval* - The interval (in seconds) the PCE topology service will audit the configured DDS server for document changes.  At the moment is controls the polling interval.
 
 * *defaultServiceType* - The service type used as a default for networks not announcing a service type in NML topology.  If not present, this value will be used to create a default *ServiceDefinition* entry and *ServiceDomain* entries in the NSI topology for the discovered network.
+
+* *notificationURL* - Optional. The URL that the DDS sends notifications to: the `/dds/notifications` resource of this PCE, as the DDS can reach it, for example through an in-cluster service. Plain `http` works. When it is set, the PCE subscribes to the DDS and reads the topology again a few seconds after every notification, instead of waiting for the *auditInterval*. Without it the PCE does not subscribe and nothing changes. It needs a *requesterId*; without one, or when it is not an absolute `http` or `https` URL, notifications stay off and the log says why.
+
+* *requesterId* - Optional. The identity of this PCE as subscriber of the DDS, unique per PCE, for example `urn:ogf:network:example.net:2025:nsa:pce`. The DDS lists subscriptions by it. At startup the PCE deletes the subscriptions that the DDS lists for this id, because they are from an earlier run and would send every notification again.
+
+* *subscriptionAuditInterval* - Optional. The interval (in seconds) between checks that the subscription still exists at the DDS. The default is 300. The DDS keeps subscriptions in memory and deletes one after a failed delivery, so the PCE subscribes again when the check finds it gone.
+
+* *notificationDelay* - Optional. The time (in seconds) a notification waits for more notifications before the topology is read. The default is 2, and 0 is allowed. A notification during a read causes exactly one more read after it.
+
+#### Notifications from the DDS
+
+A notification only asks for the same audit that the timer runs, and the audit stays as the safety net, so with notifications the *auditInterval* can be slower, for example 300 to 900 seconds. A run from a notification never overlaps a run from the timer. A run that fails is tried again after two minutes, like an audit that fails, because the DDS notifies a change only once.
+
+`POST /dds/notifications` answers `202` at once, whatever the body contains, because the DDS deletes a subscription that does not answer within 60 seconds. The body is only logged: it is read with a limit of 8 MiB (32 MiB decompressed), and then decoded, parsed without DOCTYPE and logged on another thread. A slow sender can hold the answer for the read timeout of the server, 30 seconds, which is less than the 60 seconds of the DDS. The log line has the subscription id, the provider and each document as `event nsa type id version`, the version that the provider, the DDS and the audit log as well. Without a *notificationURL* the resource answers `404`, so a DDS deletes a subscription left from an earlier configuration. The PCE deletes its subscription at shutdown.
 
 The NSA that a path is computed for is the `nsaId` of the `findPathRequest`. It must be an NSA with a document in the DDS, otherwise the request fails with `UNKNOWN_NSA`. A request without `nsaId` is computed for the local NSA that the DDS reports on its `/local` query, and fails with `NO_LOCAL_NSA_IDENTIFER` if there is none. A DDS without local documents is accepted, including an nsi-dds without `nsaId`, which answers `/local` with HTTP 400. The `/reachability` API has no request, so it uses the local NSA and returns an empty list if there is none.
 

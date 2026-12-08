@@ -180,6 +180,12 @@ config:
         <ddsURL>http://development-nsi-dds.development.svc.cluster.local:80/dds</ddsURL>
         <auditInterval>3600</auditInterval>
         <defaultServiceType>http://services.ogf.org/nsi/2013/12/descriptions/EVTS.A-GOLE</defaultServiceType>
+        <!-- Optional: subscribe to the DDS, which then notifies the PCE of changed documents. The URL is the
+             /dds/notifications path of this PCE as the DDS can reach it, for example through the service of
+             this chart. Plain http works. The audit stays as the safety net, so auditInterval can be slower.
+        <notificationURL>http://my-release-nsi-pce.my-namespace.svc.cluster.local:80/dds/notifications</notificationURL>
+        <requesterId>urn:ogf:network:example.net:2025:nsa:pce</requesterId>
+        -->
       </top:topology>
     logging.properties: |-
       java.util.logging.FileHandler.formatter=java.util.logging.SimpleFormatter
