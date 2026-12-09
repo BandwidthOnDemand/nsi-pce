@@ -30,10 +30,10 @@ public interface TopologyProvider {
     public ControlPlaneTopology getControlPlaneTopology();
 
     /**
-     * Get the audit interval (in milliseconds) used by scheduler to schedule
+     * Get the audit interval (in seconds) used by scheduler to schedule
      * a repeating audit of topology.
      *
-     * @return A long representing the auditTime in milliseconds.
+     * @return A long representing the auditTime in seconds.
      */
     public long getAuditInterval();
 

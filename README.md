@@ -89,7 +89,7 @@ The prototype NSI-DDS implementation used by the topology service is currently e
 
 * *location* - The base URL of the NSI DDS service used as a document source for NSA description and NML topology documents.  This will point to the localhost endpoint associated with the imbedded instance of the DDS service (same port as NSI-PCE interface).
 
-* *auditInterval* - The interval (in seconds) the PCE topology service will audit the configured DDS server for document changes.  At the moment is controls the polling interval.
+* *auditInterval* - The interval (in seconds) the PCE topology service will audit the configured DDS server for document changes.  At the moment is controls the polling interval.  The default is 1800.
 
 * *defaultServiceType* - The service type used as a default for networks not announcing a service type in NML topology.  If not present, this value will be used to create a default *ServiceDefinition* entry and *ServiceDomain* entries in the NSI topology for the discovered network.
 

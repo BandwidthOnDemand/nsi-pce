@@ -15,7 +15,7 @@
         DDS service (same port as NSI-PCE interface).
 
     auditInterval - The interval (in seconds) the PCE topology service will
-        audit the configured DDS server for document changes.
+        audit the configured DDS server for document changes.  Default 1800.
 
     defaultServiceType - The service type used as a default for networks not
         announcing a service type in NML topology.  If not present, this

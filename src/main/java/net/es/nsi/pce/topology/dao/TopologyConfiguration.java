@@ -28,8 +28,8 @@ public class TopologyConfiguration {
     // Document Discovery Service endpoint.
     private String ddsURL = null;
 
-    // Time between topology refreshes.
-    private long auditInterval = 30*60*1000;  // Default 30 minute polling time.
+    // Time between topology refreshes, in seconds (default 30 minutes).
+    private long auditInterval = 30*60;
 
     // Time of last audit.
     private long lastAudit = 0;

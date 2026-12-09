@@ -107,6 +107,8 @@ public enum ConfigurationManager {
                 log.error("Failed to load topology.", ex);
             }
 
+            log.info("initialize: Full topology audit interval is {} seconds.", topologyProvider.getAuditInterval());
+
             pceScheduler = (PCEScheduler) context.getBean("pceScheduler");
             if (success) {
                 log.debug("initialize: Scheduling full audit.");
