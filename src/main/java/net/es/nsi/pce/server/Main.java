@@ -48,6 +48,20 @@ public class Main {
     }
 
     /**
+     * Log exceptions that end a thread; the JVM default prints to stderr only.
+     * Falls back to stderr if logging fails.
+     */
+    public static void installUncaughtExceptionHandler() {
+        Thread.setDefaultUncaughtExceptionHandler((thread, ex) -> {
+            try {
+                log.error("Uncaught exception in thread {}", thread.getName(), ex);
+            } catch (Throwable failure) {
+                ex.printStackTrace();
+            }
+        });
+    }
+
+    /**
      * Main initialization and execution thread for the NSI Path Computation
      * Engine.  Method will loop until a signal is received to shutdown.
      *
@@ -59,6 +73,7 @@ public class Main {
       SLF4JBridgeHandler.removeHandlersForRootLogger();
       SLF4JBridgeHandler.install();
       Logger.getLogger("global").setLevel(Level.FINEST);
+        installUncaughtExceptionHandler();
 
         CommandLine cmd = null;
         try {

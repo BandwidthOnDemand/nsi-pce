@@ -40,6 +40,8 @@ import org.springframework.context.ApplicationContext;
 public enum ConfigurationManager {
     INSTANCE;
 
+    private static final org.slf4j.Logger log = LoggerFactory.getLogger(ConfigurationManager.class);
+
     private static PCEServer pceServer;
     private static TopologyProvider topologyProvider;
     private static PCEScheduler pceScheduler;
@@ -70,8 +72,6 @@ public enum ConfigurationManager {
      */
     public synchronized void initialize(String configPath) throws Exception {
         if (!isInitialized()) {
-            final org.slf4j.Logger log = LoggerFactory.getLogger(ConfigurationManager.class);
-
             // If absolute path then add "file:" so this will load properly.
             if (configPath.startsWith("/")) {
                 configPath = "file:" + configPath;
@@ -142,6 +142,7 @@ public enum ConfigurationManager {
             initialized = false;
         }
         catch (IllegalStateException | SchedulerException ex) {
+            log.warn("shutdown: failed to stop the PCE server or scheduler", ex);
         }
     }
 }

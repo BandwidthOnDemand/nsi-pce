@@ -61,7 +61,7 @@ public class ControlPlaneTopology {
             throw Exceptions.noControlPlanePathFound("source NSA " + sourceNsa + " not present in control plane graph.");
         }
         else if (!destVertex.isPresent()) {
-            log.error("findNextNsa: destination NSA " + sourceNsa + " not present in control plane graph.");
+            log.error("findNextNsa: destination NSA " + destNsa + " not present in control plane graph.");
             throw Exceptions.noControlPlanePathFound("destination NSA " + destNsa + " not present in control plane graph.");
         }
 
@@ -69,7 +69,7 @@ public class ControlPlaneTopology {
         try {
             path = alg.getPath(sourceVertex.get(), destVertex.get());
         } catch (Exception ex) {
-            log.error("findNextNsa: no control plane path from " + sourceNsa + " to " + destNsa);
+            log.error("findNextNsa: no control plane path from " + sourceNsa + " to " + destNsa, ex);
             throw Exceptions.noControlPlanePathFound(sourceNsa + " to " + destNsa);
         }
 
