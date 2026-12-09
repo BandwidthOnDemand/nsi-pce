@@ -207,7 +207,7 @@ public class FindPathService {
 
                         try {
                             long start = System.currentTimeMillis();
-                            net.es.nsi.pce.pf.api.Path path = pathfinderCore.findPath(algorithm, contraints, convertTrace(request.getTrace()));
+                            net.es.nsi.pce.pf.api.Path path = pathfinderCore.findPath(algorithm, contraints, convertTrace(request.getTrace()), request.getNsaId());
                             log.info("findPath: correlationId={}, found {} segment(s) in {} ms", correlationId,
                                     path.getPathSegments().size(), System.currentTimeMillis() - start);
                             for (PathSegment segment : path.getPathSegments()) {

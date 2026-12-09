@@ -1,14 +1,17 @@
 package net.es.nsi.pce.pf;
 
+import com.google.common.base.Strings;
 import java.util.List;
 import java.util.Set;
 import jakarta.ws.rs.WebApplicationException;
 import net.es.nsi.pce.jaxb.path.FindPathAlgorithmType;
+import net.es.nsi.pce.jaxb.topology.NsaType;
 import net.es.nsi.pce.path.api.Exceptions;
 import net.es.nsi.pce.pf.api.PCEData;
 import net.es.nsi.pce.pf.api.PCEModule;
 import net.es.nsi.pce.pf.api.Path;
 import net.es.nsi.pce.pf.api.cons.Constraint;
+import net.es.nsi.pce.topology.model.NsiTopology;
 import net.es.nsi.pce.topology.provider.TopologyProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,18 +56,34 @@ public class PathfinderCore {
      * @param algorithm The algorithm to run for this path request (CHAIN or TREE).
      * @param contraints The list of path constraints.
      * @param trace
+     * @param nsaId The NSA requesting the path, used as the local NSA.  If
+     *              null or empty the local NSA discovered in the DDS is used.
      * @return Resolved path if one exists, otherwise an exception.
      * @throws WebApplicationException
      */
-    public Path findPath(FindPathAlgorithmType algorithm, Set<Constraint> contraints, List<String> trace) throws WebApplicationException {
+    public Path findPath(FindPathAlgorithmType algorithm, Set<Constraint> contraints, List<String> trace, String nsaId) throws WebApplicationException {
         // Build the path computation request.
         PCEData pceData = new PCEData();
 
         // Add routing constrains.
         pceData.addConstraints(contraints);
 
-        // Add topology
-        pceData.setTopology(topologyProvider.getTopology());
+        // Add topology as seen from the requesting NSA.
+        NsiTopology topology = topologyProvider.getTopology();
+        if (!Strings.isNullOrEmpty(nsaId)) {
+            NsaType nsa = topology.getNsa(nsaId);
+            if (nsa == null) {
+                log.error("findPath: requesting NSA {} not found in topology.", nsaId);
+                throw Exceptions.unknownNsa(nsaId);
+            }
+            topology = topology.withLocalNsa(nsa);
+        }
+
+        if (Strings.isNullOrEmpty(topology.getLocalNsaId())) {
+            log.error("findPath: no nsaId in request and no local NSA discovered in the DDS.");
+            throw Exceptions.noLocalNsaIdentifier("no nsaId in request and no local NSA discovered in the DDS");
+        }
+        pceData.setTopology(topology);
 
         // Add trace.
         pceData.setTrace(trace);

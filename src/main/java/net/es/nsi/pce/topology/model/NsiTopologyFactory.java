@@ -113,7 +113,7 @@ public class NsiTopologyFactory {
             log.debug("createNsiTopology: local nsaId=" + newNsiTopology.getLocalNsaId());
         }
         else {
-            log.error("No local NSA Description document discovered so cannot assign local NSA identifier.  Pathfinding will not function!");
+            log.warn("No local NSA Description document discovered so cannot assign local NSA identifier.  Path finding requests must provide nsaId.");
         }
 
         // Add the local network identifiers.

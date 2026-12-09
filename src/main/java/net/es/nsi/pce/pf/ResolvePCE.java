@@ -1,17 +1,13 @@
 package net.es.nsi.pce.pf;
 
 import com.google.common.base.Optional;
-import com.google.common.base.Strings;
 import jakarta.ws.rs.WebApplicationException;
 import net.es.nsi.pce.jaxb.topology.NetworkType;
-import net.es.nsi.pce.path.api.Exceptions;
 import net.es.nsi.pce.pf.api.PCEData;
 import net.es.nsi.pce.pf.api.PCEModule;
 import net.es.nsi.pce.pf.api.PathSegment;
 import net.es.nsi.pce.topology.model.NsiTopology;
 import net.es.nsi.pce.topology.provider.DdsTopologyProvider;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Using control plane topology compute the peer NSA each of the reservation
@@ -20,8 +16,6 @@ import org.slf4j.LoggerFactory;
  * @author hacksaw
  */
 public class ResolvePCE implements PCEModule {
-    private final Logger log = LoggerFactory.getLogger(getClass());
-
     /**
      * For each path segment returned by PCE resolve the next hop NSA and
      * associated CS endpoint.
@@ -33,11 +27,6 @@ public class ResolvePCE implements PCEModule {
     public PCEData apply(PCEData pceData) throws WebApplicationException {
         NsiTopology topology = pceData.getTopology();
         DdsTopologyProvider tp = DdsTopologyProvider.getInstance();
-
-        if (Strings.isNullOrEmpty(topology.getLocalNsaId())) {
-            log.error("ResolvePCE: local NSA identifier is not assigned so cannot resolve control plane routes.");
-            throw Exceptions.noLocalNsaIdentifier("local NSA identifier is not assigned so cannot resolve control plane routes.");
-        }
 
         for (PathSegment segment : pceData.getPath().getPathSegments()) {
             // Find the NSA managing this segment.

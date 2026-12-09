@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.base.Strings;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import net.es.nsi.pce.jaxb.topology.NsaType;
 import net.es.nsi.pce.jaxb.topology.ReachabilityType;
@@ -20,6 +23,7 @@ import net.es.nsi.pce.topology.provider.TopologyProvider;
  * - increments the reachability info provided by our peers with 1
 */
 public class ReachabilityProcessor {
+    private final Logger log = LoggerFactory.getLogger(getClass());
 
     private TopologyProvider topologyProvider;
 
@@ -35,6 +39,14 @@ public class ReachabilityProcessor {
         Map<String, Integer> result = new HashMap<>();
 
         NsiTopology nsiTopology = topologyProvider.getTopology();
+
+        // Without a local NSA we do not know which networks are our own, and
+        // would advertise them as reachable through our peers.
+        if (Strings.isNullOrEmpty(nsiTopology.getLocalNsaId())) {
+            log.warn("getCurrentReachabilityInfo: no local NSA discovered in the DDS, so no reachability to advertise.");
+            return result;
+        }
+
         // put in the networks of out direct peers with cost=1
         for (NsaType nsa : nsiTopology.getNsas()){
             for (ResourceRefType network: nsa.getNetwork()) {
