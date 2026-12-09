@@ -3,6 +3,7 @@ package net.es.nsi.pce.topology.provider;
 import java.io.UnsupportedEncodingException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.xml.bind.JAXBException;
 import net.es.nsi.pce.jaxb.dds.DocumentListType;
@@ -39,17 +40,21 @@ public class DdsTopologyProvider implements TopologyProvider {
     // List of discovered NSA documents published in the DDS.
     private DocumentReader nsaDocumentReader;
     private Map<String, DdsWrapper> nsaDocuments;
-    private DocumentListType localNsaDocuments;
+    private DocumentListType localNsaDocuments = new DocumentListType();
 
     // List of discovered topology documents published in the DDS.
     private DocumentReader topologyDocumentReader;
     private Map<String, DdsWrapper> topologyDocuments = new ConcurrentHashMap<>();
-    private DocumentListType localTopologyDocuments;
+    private DocumentListType localTopologyDocuments = new DocumentListType();
 
     // The NSI Topology model used by path finding.
     private NsiTopology nsiTopology = new NsiTopology();
 
     private ControlPlaneTopology controlPlaneTopology;
+
+    // The readers report a change once. When a document was read but the topology was not rebuilt, for
+    // example because the other reader failed, the next audit has to rebuild it all the same.
+    private boolean rebuildPending = false;
 
     // The last time an NML object was discovered.
     private long lastDiscovered = 0L;
@@ -72,6 +77,13 @@ public class DdsTopologyProvider implements TopologyProvider {
         providerStatus.setId(getClass().getName());
         providerStatus.setHref(configuration.getDdsURL());
         providerStatus.setStatus(TopologyStatusType.INITIALIZING);
+    }
+
+    // For tests, with readers that do not need the Spring context.
+    DdsTopologyProvider(TopologyConfiguration configuration, DocumentReader nsaDocumentReader, DocumentReader topologyDocumentReader) {
+        this(configuration);
+        this.nsaDocumentReader = nsaDocumentReader;
+        this.topologyDocumentReader = topologyDocumentReader;
     }
 
     public static DdsTopologyProvider getInstance() {
@@ -98,8 +110,6 @@ public class DdsTopologyProvider implements TopologyProvider {
 
     @Override
     public synchronized boolean loadTopology() throws Exception {
-        boolean changed = false;
-
         // Identify that we have started an audit.
         ddsAuditStart();
 
@@ -119,7 +129,7 @@ public class DdsTopologyProvider implements TopologyProvider {
         if (newNsadocs != null) {
             nsaDocuments = newNsadocs;
             localNsaDocuments = nsaDocumentReader.getLocalDocuments();
-            changed = true;
+            rebuildPending = true;
         }
 
         // Check to see if we have NSA discovery documents.
@@ -145,7 +155,7 @@ public class DdsTopologyProvider implements TopologyProvider {
         if (newTopologyDocs != null) {
             topologyDocuments = newTopologyDocs;
             localTopologyDocuments = topologyDocumentReader.getLocalDocuments();
-            changed = true;
+            rebuildPending = true;
         }
 
         // Check to see if we have topology documents.
@@ -157,7 +167,7 @@ public class DdsTopologyProvider implements TopologyProvider {
         }
 
         // If no change then get out of here.
-        if (!changed) {
+        if (!rebuildPending) {
             log.info("loadNetworkTopology: no change in topology.");
             ddsAuditSuccess();
             return true;
@@ -167,6 +177,7 @@ public class DdsTopologyProvider implements TopologyProvider {
         // modified), we must rebuild our entire topology model.
         log.info("loadNetworkTopology: rebuilding topology from {} NSA and {} topology documents",
                 nsaDocuments.size(), topologyDocuments.size());
+        long rebuildStart = System.nanoTime();
         NsiTopologyFactory nsiFactory = new NsiTopologyFactory();
         nsiFactory.setDefaultServiceType(configuration.getDefaultServiceType());
         nsiFactory.setBaseURL(configuration.getBaseURL());
@@ -181,9 +192,11 @@ public class DdsTopologyProvider implements TopologyProvider {
 
         // We are done so update the map with the new view.
         nsiTopology = newTopology;
-        log.info("loadNetworkTopology: local NSA {}, {} NSAs, {} networks, {} STPs, {} SDPs",
+        rebuildPending = false;
+        log.info("loadNetworkTopology: local NSA {}, {} NSAs, {} networks, {} STPs, {} SDPs, rebuilt in {} ms",
                 newTopology.getLocalNsaId(), newTopology.getNsaMap().size(), newTopology.getNetworkMap().size(),
-                newTopology.getStpMap().size(), newTopology.getSdpMap().size());
+                newTopology.getStpMap().size(), newTopology.getSdpMap().size(),
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - rebuildStart));
         return true;
     }
 

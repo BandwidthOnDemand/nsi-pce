@@ -1,9 +1,14 @@
 package net.es.nsi.pce.config;
 
+import net.es.nsi.pce.jersey.RestClient;
 import net.es.nsi.pce.sched.PCEScheduler;
 import net.es.nsi.pce.sched.TopologyAudit;
 import net.es.nsi.pce.server.PCEServer;
 import net.es.nsi.pce.spring.SpringContext;
+import net.es.nsi.pce.topology.dao.TopologyConfiguration;
+import net.es.nsi.pce.topology.notification.DdsNotificationService;
+import net.es.nsi.pce.topology.notification.DdsSubscriber;
+import net.es.nsi.pce.topology.notification.TopologyRefreshTrigger;
 import net.es.nsi.pce.topology.provider.TopologyProvider;
 import org.quartz.SchedulerException;
 import org.slf4j.LoggerFactory;
@@ -46,6 +51,7 @@ public enum ConfigurationManager {
     private static TopologyProvider topologyProvider;
     private static PCEScheduler pceScheduler;
     private static ApplicationContext context;
+    private static DdsSubscriber ddsSubscriber;
 
     private boolean initialized = false;
 
@@ -108,13 +114,35 @@ public enum ConfigurationManager {
             }
             else {
                 log.debug("initialize: Scheduling quick audit.");
-                pceScheduler.add(TopologyAudit.QUICK_JOBNAME, TopologyAudit.JOBGROUP, TopologyAudit.class, 2*60*1000);
+                pceScheduler.add(TopologyAudit.QUICK_JOBNAME, TopologyAudit.JOBGROUP, TopologyAudit.class, TopologyAudit.QUICK_AUDIT_MILLIS);
             }
             pceScheduler.start();
+
+            startNotifications();
 
             setInitialized(true);
             log.info("Loaded configuration from: " + configPath);
         }
+    }
+
+    /**
+     * Subscribe to the DDS when the topology configuration says where the DDS can send notifications. The
+     * callback is served by the PCE server, which is started by now.
+     */
+    private void startNotifications() {
+        TopologyConfiguration configuration = topologyProvider.getConfiguration();
+        if (configuration.getNotificationURL() == null) {
+            return;
+        }
+
+        // A run that fails is tried again after the time that the scheduler uses for an audit that fails.
+        TopologyRefreshTrigger refreshTrigger = new TopologyRefreshTrigger(topologyProvider::loadTopology,
+                configuration.getNotificationDelay() * 1000, TopologyAudit.QUICK_AUDIT_MILLIS);
+        ddsSubscriber = new DdsSubscriber(configuration.getDdsURL(), configuration.getNotificationURL(),
+                configuration.getRequesterId(), configuration.getSubscriptionAuditInterval() * 1000,
+                context.getBean("restClient", RestClient.class), refreshTrigger);
+        DdsNotificationService.setReceiver(ddsSubscriber);
+        ddsSubscriber.start();
     }
 
     public ApplicationContext getApplicationContext() {
@@ -136,6 +164,8 @@ public enum ConfigurationManager {
     }
 
     public void shutdown() {
+        stopNotifications();
+
         try {
             pceServer.shutdown();
             pceScheduler.stop();
@@ -143,6 +173,18 @@ public enum ConfigurationManager {
         }
         catch (IllegalStateException | SchedulerException ex) {
             log.warn("shutdown: failed to stop the PCE server or scheduler", ex);
+        }
+    }
+
+    /**
+     * Delete the subscription at the DDS and stop the runs that notifications cause. Call it before the
+     * server is stopped, so that the DDS' last notifications are still answered.
+     */
+    public synchronized void stopNotifications() {
+        DdsNotificationService.setReceiver(null);
+        if (ddsSubscriber != null) {
+            ddsSubscriber.shutdown();
+            ddsSubscriber = null;
         }
     }
 }

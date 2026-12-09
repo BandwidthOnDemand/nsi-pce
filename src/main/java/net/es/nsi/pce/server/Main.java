@@ -104,6 +104,7 @@ public class Main {
                 @Override
                 public void run() {
                     log.info("Shutting down PCE...");
+                    ConfigurationManager.INSTANCE.stopNotifications();
                     PCEServer.getInstance().shutdown();
                     log.info("...Shutdown complete.");
                     Main.setKeepRunning(false);

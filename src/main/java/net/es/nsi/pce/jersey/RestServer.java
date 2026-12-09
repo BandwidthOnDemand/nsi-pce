@@ -13,6 +13,7 @@ import net.es.nsi.pce.path.api.FindPathService;
 import net.es.nsi.pce.management.api.ManagementService;
 import net.es.nsi.pce.path.api.ReachabilityService;
 import net.es.nsi.pce.topology.api.TopologyService;
+import net.es.nsi.pce.topology.notification.DdsNotificationService;
 import net.es.nsi.pce.jaxb.path.FindPathErrorType;
 import net.es.nsi.pce.jaxb.path.ObjectFactory;
 import net.es.nsi.pce.pf.api.NsiError;
@@ -33,6 +34,7 @@ public class RestServer {
                 .register(TopologyService.class) // Remove this if packages gets fixed.
                 .register(ManagementService.class) // Remove this if packages gets fixed.
                 .register(NsaDescriptionService.class)
+                .register(DdsNotificationService.class)
                 .register(new MoxyXmlFeature())
                 .register(new MoxyJsonFeature())
                 .registerInstances(new JsonMoxyConfigurationContextResolver());
