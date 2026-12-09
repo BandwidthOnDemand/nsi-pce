@@ -140,6 +140,17 @@ public class VlanSelectionTest {
     /** Runs the path-finding modules of the SEQUENTIAL chain; source, destination and ERO in short form. */
     static List<PathSegment> findPath(NsiTopology topology, DijkstraPCE dijkstra, String source, String destination,
             List<String> ero) throws Exception {
+        PCEData pceData = request(topology, source, destination, ero);
+        for (PCEModule module : Stream.of(new PolicyPCE(), dijkstra, new UnderspecifiedPCE())
+                .collect(Collectors.toList())) {
+            pceData = module.apply(pceData);
+        }
+        return pceData.getPath().getPathSegments();
+    }
+
+    /** The request as the modules receive it. */
+    static PCEData request(NsiTopology topology, String source, String destination, List<String> ero)
+            throws Exception {
         P2PServiceBaseType p2ps = FACTORY.createP2PServiceBaseType();
         p2ps.setDirectionality(DirectionalityType.BIDIRECTIONAL);
         p2ps.setSymmetricPath(Boolean.TRUE);
@@ -167,11 +178,6 @@ public class VlanSelectionTest {
                 XmlUtilities.longToXMLGregorianCalendar(System.currentTimeMillis() + 3_600_000L),
                 NsiConstants.EVTS_AGOLE, null));
         pceData.setTopology(topology);
-
-        for (PCEModule module : Stream.of(new PolicyPCE(), dijkstra, new UnderspecifiedPCE())
-                .collect(Collectors.toList())) {
-            pceData = module.apply(pceData);
-        }
-        return pceData.getPath().getPathSegments();
+        return pceData;
     }
 }

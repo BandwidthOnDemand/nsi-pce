@@ -105,6 +105,12 @@ The prototype NSI-DDS implementation used by the topology service is currently e
   request asked for and is kept. `false` restores the earlier behaviour: each leg is routed on its
   own and the VLAN at an ERO STP without one is picked at random.
 
+  With `true`, a VLAN range is routed once per service domain, not once per VLAN. A network that
+  swaps labels is one service domain, so a range costs about what a single VLAN does. A network
+  that cannot swap has one per VLAN, and a range at both ends inside it still grows with their
+  product, as do two consecutive ERO STPs that each span many VLANs, given as a range or left bare.
+  With `false` every pair of STPs is still tried.
+
 ```
 <bean id="dijkstraPCE" class="net.es.nsi.pce.pf.DijkstraPCE" scope="prototype">
     <property name="avoidLoops" value="true" />
@@ -211,7 +217,8 @@ Path-finding tests run against synthetic topologies in `src/test/resources/topol
 collection files there are generated: change `generate.py` and rerun it rather than editing the
 XML. `vlan-loop.xml` is a triangle where one domain cannot swap labels; `two-links.xml` adds a
 second link into that domain, for the last-resort detour and a hairpin requested by the ERO.
-`api.xml` is the triangle with three VLANs per port, which keeps the golden files small.
+`api.xml` is the triangle with three VLANs per port, which keeps the golden files small. `wide.xml`
+is a chain of swapping domains with every port open to 2-4095, for requests with a range at both ends.
 
 ```
 $ python3 src/test/resources/topology/generate.py
