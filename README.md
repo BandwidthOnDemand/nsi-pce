@@ -307,6 +307,11 @@ and `usages: [client auth]`; the chart's own `certificate` sets PKCS8 by default
 to render when the selected mode lacks a Secret. Store passwords reach the JVM through the
 environment, not the chart values.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions made with AI tools are welcome, but a human
+must review, test and stand behind them.
+
 # References
 
 **[OGF NSF]** Guy Roberts, et al. “OGF Network Service Framework v2.0”, Group Working Draft (GWD), candidate Recommendation Proposed (R-P), January 28, 2014.
