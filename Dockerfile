@@ -11,7 +11,7 @@ RUN mvn versions:set \
     && mvn clean install -Dmaven.test.skip=true -Ddocker.nocache
 
 # The Ubuntu-based JRE: the Alpine one is amd64 only, and the image is built for arm64 too.
-FROM eclipse-temurin:17-jre@sha256:710c41adfe43db895d5cdc41b78f2b0764223c33c6042a990e4522c317097754
+FROM eclipse-temurin:17-jre@sha256:7b3f930567d8ba7b2abb76dda6a57a4ee8d626e561358e59913dd10a86284acf
 
 ENV HOME=/nsi-pce
 USER 1000:1000
